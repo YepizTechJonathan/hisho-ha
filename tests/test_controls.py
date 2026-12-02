@@ -238,7 +238,12 @@ async def test_needs_you_list(hass: HomeAssistant, hisho: AiohttpClientMocker, c
         "todo", "get_items", {"entity_id": entity_id}, blocking=True, return_response=True
     ))[entity_id]["items"]
     assert [i["uid"] for i in items] == ["d2eb836753a0", "7cfe27652174"]
-    assert "Claude: Disk sdh" in items[0]["description"]
+    assert "Hisho found: Disk sdh" in items[0]["description"]
+    assert "✓ Reply written: waiting in Approvals" in items[0]["description"]   # "Hisho, reply for me" (2026-12-01)
+    count = hass.states.get(_eid(hass, "sensor", "needs_you"))
+    assert count.attributes["alerts"][0]["handle"] == "Hisho, handle it"
+    await hass.services.async_call("hisho", "alert", {"alert_id": "d2eb836753a0", "verb": "handle"}, blocking=True)
+    assert _actions(hisho)[-1] == {"action": "alert.handle", "target": "d2eb836753a0", "args": {}}
     assert items[1]["status"] == TodoItemStatus.COMPLETED
     await hass.services.async_call(
         "todo", "update_item", {"entity_id": entity_id, "item": "d2eb836753a0", "status": "completed"}, blocking=True

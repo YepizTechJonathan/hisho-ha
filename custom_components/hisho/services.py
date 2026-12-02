@@ -85,7 +85,7 @@ ALERT_SCHEMA = vol.Schema(
     {
         **BASE,
         vol.Required("alert_id"): cv.string,
-        vol.Required("verb"): vol.In(["ack", "unack", "snooze", "notify", "investigate"]),
+        vol.Required("verb"): vol.In(["ack", "unack", "snooze", "notify", "investigate", "handle"]),
         vol.Optional("hours", default=1.0): vol.All(vol.Coerce(float), vol.Range(min=0.1, max=168)),
     }
 )

@@ -74,7 +74,7 @@ alert:
       selector:
         select:
           translation_key: alert_verb
-          options: [ack, unack, snooze, notify, investigate]
+          options: [ack, unack, snooze, notify, investigate, handle]
     hours:
       default: 1
       selector:

@@ -377,7 +377,7 @@ class HishoHubSensor(HishoEntity, SensorEntity):
         if key == "actions_allowed":
             return {"allowed": sorted(data.allowed)}
         if key == "needs_you":
-            return {"alerts": [{k: a.get(k) for k in ("id", "severity", "title")}
+            return {"alerts": [{k: a.get(k) for k in ("id", "severity", "title", "handle", "handled", "handling")}
                                for a in data.alerts.values() if not a.get("muted") and not a.get("off")]}
         if key in ("jobs_active", "jobs_failed"):
             return {"jobs": [{k: j.get(k) for k in ("id", "kind", "status", "worker", "updated_at", "reason")}

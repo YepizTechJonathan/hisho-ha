@@ -270,7 +270,10 @@
     "status": "done",
     "cause": "Disk sdh itself, or its cable or slot.",
     "finished": "2026-10-21T00:43:03+00:00"
-   }
+   },
+   "handle": "Hisho, handle it",
+   "handled": "Reply written: waiting in Approvals",
+   "handling": null
   },
   {
    "id": "7cfe27652174",

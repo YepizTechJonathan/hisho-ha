@@ -696,7 +696,8 @@
         "unack": "Un-acknowledge",
         "snooze": "Snooze",
         "notify": "Send to the phone again",
-        "investigate": "Investigate"
+        "investigate": "Show me (Hisho looks into it, changes nothing)",
+        "handle": "Hisho, reply for me / handle it"
       }
     },
     "maintenance_mode": {

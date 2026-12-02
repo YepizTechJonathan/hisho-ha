@@ -64,9 +64,18 @@ class HishoNeedsYou(HishoEntity, TodoListEntity):
             lines = [f"{(alert.get('severity') or '').upper()}: {alert.get('detail') or ''}".strip()]
             inv = alert.get("investigation") or {}
             if inv.get("cause"):
-                lines.append(f"Claude: {inv['cause']}")
+                lines.append(f"Hisho found: {inv['cause']}")
             elif inv.get("status") == "running":
-                lines.append("Claude is investigating…")
+                lines.append("Hisho is looking into it…")
+            doing = alert.get("handling") or {}
+            if alert.get("handled"):   # "Hisho, reply for me" made its draft (Hisho 2026-12-01)
+                lines.append(f"✓ {alert['handled']}")
+            elif doing.get("status") == "running":
+                lines.append(doing.get("busy") or "Hisho is on it…")
+            elif doing.get("status") == "failed":
+                lines.append(f"Hisho couldn't do it: {doing.get('error') or 'no answer'}")
+            elif doing.get("message"):
+                lines.append(doing["message"])
             items.append(
                 TodoItem(
                     uid=alert["id"],
