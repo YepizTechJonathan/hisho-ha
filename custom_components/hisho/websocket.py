@@ -12,6 +12,7 @@ hand): it answers as the user sending it, and Hisho lets only the person who had
 from __future__ import annotations
 
 from typing import Any
+from urllib.parse import quote
 
 import voluptuous as vol
 
@@ -33,6 +34,10 @@ def async_setup_websocket(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_get)
     websocket_api.async_register_command(hass, ws_delete)
     websocket_api.async_register_command(hass, ws_continue)
+    websocket_api.async_register_command(hass, ws_threads_list)
+    websocket_api.async_register_command(hass, ws_thread_get)
+    websocket_api.async_register_command(hass, ws_thread_send)
+    websocket_api.async_register_command(hass, ws_thread_done)
 
 
 def _coordinator(hass: HomeAssistant, entry_id: str | None) -> HishoCoordinator | None:
@@ -121,3 +126,61 @@ async def ws_continue(hass: HomeAssistant, connection: websocket_api.ActiveConne
     body = {"text": msg["text"], "continue": msg["conversation_id"], "via": "page", "language": hass.config.language,
             "user": {"id": user.id, "name": user.name, "is_admin": user.is_admin}}
     await _answer(hass, connection, msg, lambda c: c.async_converse(body))
+
+
+# The Hisho chat and its threads (Hisho's Projects page, 2026-12-01): one conversation that answers and hands work on
+# a project to a thread there. Admins only, here and on Hisho's side (admin scope): a thread edits code and runs
+# commands on the owner's machines.
+THREAD_ID = vol.Match(r"^[a-z0-9]{10}$")
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command(
+    {vol.Required("type"): "hisho/threads/list", ENTRY: str, vol.Optional("kind"): vol.In(["main", "project"]),
+     vol.Optional("project"): str}
+)
+@websocket_api.async_response
+async def ws_threads_list(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """The Hisho chats (kind main) or project threads, newest first."""
+    query = "&".join(f"{k}={quote(msg[k], safe='')}" for k in ("kind", "project") if msg.get(k))
+    await _answer(hass, connection, msg, lambda c: c.async_threads("GET", "?" + query if query else ""))
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command(
+    {vol.Required("type"): "hisho/threads/get", ENTRY: str, vol.Required("thread_id"): THREAD_ID,
+     vol.Optional("after", default=0): vol.All(int, vol.Range(min=0))}
+)
+@websocket_api.async_response
+async def ws_thread_get(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """A thread and what happened in it after event n."""
+    await _answer(hass, connection, msg, lambda c: c.async_threads("GET", f"/{msg['thread_id']}?after={msg['after']}"))
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command(
+    {vol.Required("type"): "hisho/threads/send", ENTRY: str, vol.Optional("thread_id"): THREAD_ID,
+     vol.Optional("approve", default=False): bool, vol.Optional("text", default=""): vol.All(str, vol.Length(max=20000))}
+)
+@websocket_api.async_response
+async def ws_thread_send(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """Tell a thread what to do next (or approve the step it asked for); no thread starts a new Hisho chat."""
+    if not msg.get("thread_id"):
+        await _answer(hass, connection, msg, lambda c: c.async_threads("POST", "", {"text": msg["text"]}))
+    elif msg["approve"]:
+        await _answer(hass, connection, msg, lambda c: c.async_threads("POST", f"/{msg['thread_id']}/approve", {}))
+    else:
+        await _answer(hass, connection, msg,
+                      lambda c: c.async_threads("POST", f"/{msg['thread_id']}/messages", {"text": msg["text"]}))
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command(
+    {vol.Required("type"): "hisho/threads/done", ENTRY: str, vol.Required("thread_id"): THREAD_ID,
+     vol.Optional("done", default=True): bool}
+)
+@websocket_api.async_response
+async def ws_thread_done(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """Mark a thread done, or open it again."""
+    await _answer(hass, connection, msg,
+                  lambda c: c.async_threads("POST", f"/{msg['thread_id']}/done", {"done": msg["done"]}))

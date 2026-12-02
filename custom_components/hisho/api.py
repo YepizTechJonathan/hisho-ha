@@ -161,6 +161,16 @@ class HishoClient:
             raise HishoActionError(status, str(detail or f"HTTP {status}"))
         return data
 
+    async def async_threads(self, method: str, path: str = "", body: dict[str, Any] | None = None) -> dict[str, Any]:
+        """The Hisho chat and its threads (Core's ``/api/ha/threads``, admin scope): list, start, read, send, done."""
+        status, data = await self._request(method, "/api/ha/threads" + path, body)
+        if status == 401:
+            raise HishoAuthError
+        if status != 200 or not isinstance(data, dict):
+            detail = data.get("detail") if isinstance(data, dict) else None
+            raise HishoActionError(status, str(detail or f"HTTP {status}"))
+        return data
+
     async def async_conversations(self, person: str | None = None, limit: int = 100) -> dict[str, Any]:
         """The conversations people had with Hisho here, newest first: {conversations, timezone, keep_days}."""
         query = {"limit": limit} | ({"person": person} if person else {})
