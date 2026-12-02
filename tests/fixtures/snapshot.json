@@ -571,6 +571,7 @@
   "maintenance.off",
   "maintenance.on",
   "notify.channels",
+  "voice.choose",
   "notify.send",
   "project.archive",
   "project.delete",
@@ -662,6 +663,13 @@
    "listed": "store"
   }
  ],
+ "voice": {
+  "ready": true,
+  "engine": "hashira-tokito-chatterbox",
+  "voice": "dia-warm",
+  "voices": ["default", "dia-warm", "emma"],
+  "up": true
+ },
  "phone_levels": {
   "all": "everything",
   "problems": "problems (not info)",

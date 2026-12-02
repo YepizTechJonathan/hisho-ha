@@ -578,6 +578,12 @@ async def test_addon_updates_and_phone_alerts(hass: HomeAssistant, hisho: Aiohtt
     settings = hass.states.get(_eid(hass, "sensor", "addon_web-factory_status")).attributes["settings"]
     assert settings["schema"]["builder"] == "list(claude|codex)"
 
+    voice = _eid(hass, "select", "voice")
+    state = hass.states.get(voice)
+    assert state.state == "dia-warm" and state.attributes["options"] == ["default", "dia-warm", "emma"]
+    await hass.services.async_call("select", "select_option", {"entity_id": voice, "option": "emma"}, blocking=True)
+    assert _actions(hisho)[-1] == {"action": "voice.choose", "target": "emma", "args": {}}
+
 
 async def test_hisho_answers_in_assist(
     hass: HomeAssistant, hisho: AiohttpClientMocker, config_entry: MockConfigEntry, hass_read_only_user

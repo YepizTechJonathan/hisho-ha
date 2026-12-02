@@ -264,6 +264,9 @@
     "select": {
       "phone_alerts": {
         "default": "mdi:cellphone-message"
+      },
+      "voice": {
+        "default": "mdi:account-voice"
       }
     },
     "conversation": {

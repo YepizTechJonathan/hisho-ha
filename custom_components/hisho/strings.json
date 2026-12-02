@@ -388,6 +388,9 @@
           "important": "Critical and decisions only",
           "off": "Nothing"
         }
+      },
+      "voice": {
+        "name": "Hisho voice"
       }
     },
     "conversation": {
