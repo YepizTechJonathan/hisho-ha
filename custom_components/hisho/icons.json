@@ -77,6 +77,18 @@
       "memory_usage": {
         "default": "mdi:memory"
       },
+      "cpu_usage": {
+        "default": "mdi:cpu-64-bit"
+      },
+      "swap_usage": {
+        "default": "mdi:swap-horizontal"
+      },
+      "load": {
+        "default": "mdi:gauge"
+      },
+      "claude_sessions": {
+        "default": "mdi:robot-outline"
+      },
       "disk_usage": {
         "default": "mdi:harddisk"
       },

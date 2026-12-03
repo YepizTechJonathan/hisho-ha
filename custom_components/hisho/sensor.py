@@ -75,6 +75,23 @@ class HishoMachineSensorDescription(SensorEntityDescription):
     exists_fn: Callable[[dict[str, Any]], bool] = lambda _: True
     # Unavailable while the value is missing: the machine is asleep or agentless.
     from_agent: bool = True
+    # Extra state attributes (cards read them), or None.
+    attrs_fn: Callable[[dict[str, Any]], dict[str, Any] | None] | None = None
+
+
+def _usage(m: dict[str, Any]) -> dict[str, Any]:
+    """What Hisho's agent says the machine is busy with (Core usage.py): CPU, swap, load, top apps, Claude, warnings."""
+    return m.get("usage") or {}
+
+
+def _usage_attrs(m: dict[str, Any]) -> dict[str, Any] | None:
+    u = _usage(m)
+    if not u:
+        return None
+    return {"warnings": u.get("warnings") or [], "top_apps": u.get("top") or [],
+            "memory_used_gb": u.get("memory_used_gb"), "memory_total_gb": u.get("memory_total_gb"),
+            "swap_used_gb": u.get("swap_used_gb"), "swap_total_gb": u.get("swap_total_gb"),
+            "memory_pressure": u.get("pressure")}
 
 
 HUB_SENSORS: tuple[HishoHubSensorDescription, ...] = (
@@ -223,6 +240,37 @@ MACHINE_SENSORS: tuple[HishoMachineSensorDescription, ...] = (
         state_class=SensorStateClass.MEASUREMENT,
         suggested_display_precision=0,
         value_fn=lambda m: m.get("memory_percent"),
+        attrs_fn=_usage_attrs,
+    ),
+    HishoMachineSensorDescription(
+        key="cpu_usage",
+        translation_key="cpu_usage",
+        native_unit_of_measurement=PERCENTAGE,
+        state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=0,
+        value_fn=lambda m: _usage(m).get("cpu_percent"),
+    ),
+    HishoMachineSensorDescription(
+        key="swap_usage",
+        translation_key="swap_usage",
+        native_unit_of_measurement=PERCENTAGE,
+        state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=0,
+        value_fn=lambda m: _usage(m).get("swap_percent"),
+    ),
+    HishoMachineSensorDescription(
+        key="load",
+        translation_key="load",
+        state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=1,
+        value_fn=lambda m: (_usage(m).get("load") or [None])[0],
+    ),
+    HishoMachineSensorDescription(
+        key="claude_sessions",
+        translation_key="claude_sessions",
+        state_class=SensorStateClass.MEASUREMENT,
+        value_fn=lambda m: (_usage(m).get("claude") or {}).get("sessions"),
+        attrs_fn=lambda m: {"memory_mb": (_usage(m).get("claude") or {}).get("rss_mb")} if _usage(m) else None,
     ),
     HishoMachineSensorDescription(
         key="disk_usage",
@@ -419,7 +467,7 @@ class HishoHubSensor(HishoEntity, SensorEntity):
 class HishoMachineSensor(HishoMachineEntity, SensorEntity):
     """A reading of one machine. Its State also carries what cards need to act on it."""
 
-    _unrecorded_attributes = frozenset({"items", "power"})
+    _unrecorded_attributes = frozenset({"items", "power", "top_apps", "warnings"})
 
     entity_description: HishoMachineSensorDescription
 
@@ -445,9 +493,11 @@ class HishoMachineSensor(HishoMachineEntity, SensorEntity):
 
     @property
     def extra_state_attributes(self) -> dict[str, Any] | None:
-        """On State only: the machine's id, why it is off, and what add-ons offer for it (cards use these)."""
+        """On State: the machine's id, why it is off, and what add-ons offer for it (cards use these). On Memory
+        usage: warnings and the apps using the most memory; on Claude sessions: the memory they hold."""
         if self.entity_description.key != "state":
-            return None
+            fn = self.entity_description.attrs_fn
+            return fn(self.machine or {}) if fn else None
         machine = self.machine or {}
         controls = self.coordinator.data.controls.get(self.machine_id) or {}
         return {"machine": self.machine_id, "reason": machine.get("reason"), "role": machine.get("role"),

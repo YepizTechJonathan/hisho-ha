@@ -112,6 +112,23 @@ async def test_entity_names_and_states(
     assert _state(hass, "sensor", "compute_worker_hashira-ren") == "running"
 
 
+async def test_machine_usage(
+    hass: HomeAssistant, mock_hisho: AiohttpClientMocker, config_entry: MockConfigEntry
+) -> None:
+    """CPU, swap, load and Claude sessions; Memory usage carries the warnings and top apps (Hisho's Machines > Usage)."""
+    await setup_entry(hass, config_entry)
+    assert _state(hass, "sensor", "kihon_cpu_usage") == "4.0"
+    assert _state(hass, "sensor", "kihon_swap_usage") == "85.0"
+    assert _state(hass, "sensor", "kihon_load") == "0.7"
+    claude = hass.states.get(_entity_id(hass, "sensor", "kihon_claude_sessions"))
+    assert claude.state == "17" and claude.attributes["memory_mb"] == 5072
+    mem = hass.states.get(_entity_id(hass, "sensor", "kihon_memory_usage"))
+    assert mem.attributes["warnings"] == ["swap 85% full: it ran out of memory and is paging"]
+    assert mem.attributes["top_apps"][0]["app"] == "claude"
+    # a machine whose agent sent no usage (old agent, asleep): unavailable, not zero
+    assert _state(hass, "sensor", "hashira-ten_cpu_usage") == STATE_UNAVAILABLE
+
+
 async def test_core_services_sit_on_the_core_machine(
     hass: HomeAssistant, mock_hisho: AiohttpClientMocker, config_entry: MockConfigEntry
 ) -> None:

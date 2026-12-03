@@ -116,6 +116,18 @@
       "memory_usage": {
         "name": "Memory usage"
       },
+      "cpu_usage": {
+        "name": "CPU usage"
+      },
+      "swap_usage": {
+        "name": "Swap usage"
+      },
+      "load": {
+        "name": "Load"
+      },
+      "claude_sessions": {
+        "name": "Claude sessions"
+      },
       "disk_usage": {
         "name": "Disk usage"
       },
