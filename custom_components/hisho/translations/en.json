@@ -304,6 +304,9 @@
       "force_off": {
         "name": "Force power off"
       },
+      "shutdown": {
+        "name": "Shut down"
+      },
       "restart_unit": {
         "name": "Restart {unit}"
       },

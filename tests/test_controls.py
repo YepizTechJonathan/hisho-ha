@@ -103,6 +103,26 @@ async def test_power_board_reset_and_force_off_are_opt_in_and_confirmed(
     assert _actions(aioclient_mock)[-1] == {"action": "machine.reset", "target": "hashira-ren", "args": {}, "confirm": True}
 
 
+async def test_a_shut_down_button_is_opt_in_and_confirmed(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, config_entry: MockConfigEntry, snapshot_data: dict[str, Any]
+) -> None:
+    """A machine Hisho can shut down properly (its own shutdown over ssh) gets Shut down, created disabled and pressed
+    confirmed."""
+    data = json.loads(json.dumps(snapshot_data))
+    data["controls"]["hashira-ren"]["power"] = ["shutdown", "wake"]
+    data["allowed"] = [*data.get("allowed", []), "machine.shutdown"]
+    aioclient_mock.get(SNAPSHOT_URL, json=data)
+    aioclient_mock.post(ACTION_URL, json={"ok": True})
+    await setup_entry(hass, config_entry)
+    registry = er.async_get(hass)
+    shutdown = _eid(hass, "button", "hashira-ren_shutdown")
+    assert registry.async_get(shutdown).disabled_by is er.RegistryEntryDisabler.INTEGRATION
+    await _enable(hass, shutdown, config_entry)
+    await hass.services.async_call("button", "press", {"entity_id": shutdown}, blocking=True)
+    assert _actions(aioclient_mock)[-1] == {"action": "machine.shutdown", "target": "hashira-ren", "args": {},
+                                            "confirm": True}
+
+
 PARENTAL = [{"machine": "hashira-ren", "state": "on", "child": "kid", "reachable": True, "signed_in": True,
              "minutes_left_today": 29, "minutes_played_today": 65, "hours_today": "8:00-21:00", "note": None,
              "at": 1, "days": [{"day": "Mon", "minutes": 60, "hours": "all day"}],
