@@ -742,6 +742,12 @@
         "hours": "Play hours",
         "off": "Shut down"
       }
+    },
+    "read_aloud_phone_when": {
+      "options": {
+        "away": "Only when I'm away from home",
+        "always": "Always"
+      }
     }
   },
   "options": {
@@ -754,7 +760,9 @@
           "read_aloud_speaker": "Read aloud speakers",
           "read_aloud_voice": "Read aloud voice",
           "read_aloud_follow": "Follow me: where you are",
-          "read_aloud_room_speakers": "Follow me: room speakers"
+          "read_aloud_room_speakers": "Follow me: room speakers",
+          "read_aloud_phone": "Phone",
+          "read_aloud_phone_when": "When the phone reads"
         },
         "data_description": {
           "show_network": "Switches, access points and cameras Hisho's add-ons see (UniFi...). Off by default: Home Assistant's own integrations usually show them already.",
@@ -762,7 +770,9 @@
           "read_aloud_speaker": "The media players that read replies, such as a Google speaker, a TV, or a Dante speaker. Pick several and they all play each reply together.",
           "read_aloud_voice": "The text-to-speech voice. Hisho's own voice (tts.hisho_voice) is the one read aloud uses on the desktop.",
           "read_aloud_follow": "A sensor that says which room you are in, such as Bermuda's Area sensor for your phone. Replies then play in that room, and move with you between sentences.",
-          "read_aloud_room_speakers": "The speakers that may read in their room (each must be in an area). In a room with none of them, the read aloud speaker above is used."
+          "read_aloud_room_speakers": "The speakers that may read in their room (each must be in an area). In a room with none of them, the read aloud speaker above is used.",
+          "read_aloud_phone": "A phone with the Home Assistant app. Replies are spoken on it with the phone's own voice (a spoken notification, at media volume).",
+          "read_aloud_phone_when": "Away from home: the phone reads while its location says you are out, the speakers while you are home. Always: every reply on the phone."
         }
       }
     },

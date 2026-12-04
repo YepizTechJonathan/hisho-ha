@@ -26,7 +26,7 @@ from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, Supp
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.service import async_register_admin_service
-from homeassistant.util import dt as dt_util
+from homeassistant.util import dt as dt_util, slugify
 
 from .api import HishoError
 from homeassistant.helpers import area_registry as ar, device_registry as dr, entity_registry as er
@@ -34,11 +34,14 @@ from homeassistant.helpers import area_registry as ar, device_registry as dr, en
 from .const import (
     CONF_READ_ALOUD,
     CONF_READ_ALOUD_FOLLOW,
+    CONF_READ_ALOUD_PHONE,
+    CONF_READ_ALOUD_PHONE_WHEN,
     CONF_READ_ALOUD_ROOM_SPEAKERS,
     CONF_READ_ALOUD_SPEAKER,
     CONF_READ_ALOUD_VOICE,
     DEFAULT_READ_ALOUD_VOICE,
     DOMAIN,
+    PHONE_WHEN_AWAY,
 )
 from .coordinator import HishoCoordinator
 
@@ -62,6 +65,7 @@ READ_ALOUD_FORMAT = {   # speech made as plain WAV in one format, so it can be j
 }
 READ_ALOUD_CLIP_URL = f"/api/{DOMAIN}/read_aloud"
 READ_ALOUD_CLIPS_KEPT = 20   # the latest clips stay fetchable (a speaker that retries its fetch finds them)
+READ_ALOUD_PHONE_PARTS = f"{DOMAIN}_read_aloud_phone_parts"   # hass.data: a reply's sentences, until its last
 READ_ALOUD_QUEUES = f"{DOMAIN}_read_aloud"   # hass.data: speaker -> its queue
 READ_ALOUD_CLIPS = f"{DOMAIN}_read_aloud_clips"     # hass.data: clip token -> WAV bytes
 READ_ALOUD_MAKING = f"{DOMAIN}_read_aloud_making"   # hass.data: speaker -> the speech being made last
@@ -231,6 +235,36 @@ def _follow_speaker(hass: HomeAssistant, options: Any) -> str | None:
     if here and (settled or not room.get("area")) and area != room.get("area"):
         room["area"] = area
     return _room_speakers(hass, options, room.get("area"))
+
+
+def _phone_notify(hass: HomeAssistant, options: Any) -> str | None:
+    """The Home Assistant app's notify action on the owner's phone ("mobile_app_<name>") when replies should be
+    spoken there now: always, or while the phone's own tracker says it is away (home, or not known, keeps them on
+    the speakers)."""
+    device_id = options.get(CONF_READ_ALOUD_PHONE)
+    device = dr.async_get(hass).async_get(device_id) if device_id else None
+    if device is None:
+        return None
+    if options.get(CONF_READ_ALOUD_PHONE_WHEN, PHONE_WHEN_AWAY) == PHONE_WHEN_AWAY:
+        trackers = [e.entity_id for e in er.async_entries_for_device(er.async_get(hass), device.id)
+                    if e.domain == "device_tracker"]
+        states = [hass.states.get(t) for t in trackers]
+        if not any(s is not None and s.state not in ("home", "unknown", "unavailable") for s in states):
+            return None
+    for entry_id in device.config_entries:
+        entry = hass.config_entries.async_get_entry(entry_id)
+        if entry is not None and entry.domain == "mobile_app" and entry.data.get("device_name"):
+            name = f"mobile_app_{slugify(entry.data['device_name'])}"
+            return name if hass.services.has_service("notify", name) else None
+    return None
+
+
+async def _phone_say(hass: HomeAssistant, notify: str, message: str, context: Any) -> None:
+    """Speak a message with the phone's own voice: the Home Assistant app's TTS notification, at media volume
+    (so earbuds and the car hear it too); command_stop_tts silences it."""
+    data = {"message": "command_stop_tts"} if message == "command_stop_tts" else {
+        "message": "TTS", "data": {"tts_text": message, "media_stream": "music_stream"}}
+    await hass.services.async_call("notify", notify, data, blocking=True, context=context)
 
 
 @dataclass
@@ -510,6 +544,9 @@ def async_setup_services(hass: HomeAssistant) -> None:
         options = _coordinator(hass, call).config_entry.options
         if not options.get(CONF_READ_ALOUD):
             raise ServiceValidationError(translation_domain=DOMAIN, translation_key="read_aloud_off")
+        # the phone (the free way: the Home Assistant app speaks it) instead of the speakers, while it is away
+        if not call.data.get("speaker") and (phone := _phone_notify(hass, options)):
+            return await _read_aloud_phone(hass, phone, call)
         default = options.get(CONF_READ_ALOUD_SPEAKER)   # one speaker, or several that all play it together
         if isinstance(default, list):
             default = ",".join(default) or None
@@ -586,6 +623,32 @@ def async_setup_services(hass: HomeAssistant) -> None:
         if call.data["wait"]:
             await spoken
         return {"speaker": speaker, "voice": voice, "waiting": waiting}
+
+    async def _read_aloud_phone(hass: HomeAssistant, phone: str, call: ServiceCall) -> ServiceResponse:
+        # A reply sent sentence by sentence ("more") is spoken as one notification once its last sentence
+        # comes, so the sentences don't talk over each other; wait and await_start answer at once.
+        if call.data["stop"]:
+            hass.data.pop(READ_ALOUD_PHONE_PARTS, None)
+            await _phone_say(hass, phone, "command_stop_tts", call.context)
+            return {"phone": phone, "stopped": True}
+        if call.data.get("await_start"):
+            return {"phone": phone, "started": True}
+        last: dict[str, str] = hass.data.setdefault(READ_ALOUD_LAST, {})
+        if call.data["repeat"]:
+            message = last.get(phone) or last.get("")
+            if not message:
+                raise ServiceValidationError(translation_domain=DOMAIN, translation_key="read_aloud_nothing_to_repeat")
+        elif part := call.data.get("message"):
+            parts: list[str] = hass.data.setdefault(READ_ALOUD_PHONE_PARTS, [])
+            parts.append(part)
+            if call.data["more"]:
+                return {"phone": phone, "waiting": len(parts)}
+            message = " ".join(hass.data.pop(READ_ALOUD_PHONE_PARTS))
+            last[phone] = last[""] = message
+        else:
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="read_aloud_no_message")
+        await _phone_say(hass, phone, message, call.context)
+        return {"phone": phone, "spoken": True}
 
     for name, handler, schema in (
         ("read_aloud", read_aloud, READ_ALOUD_SCHEMA),

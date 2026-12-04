@@ -33,8 +33,12 @@ from homeassistant.const import CONF_TOKEN, CONF_URL, CONF_VERIFY_SSL
 from homeassistant.helpers import instance_id
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import (
+    DeviceSelector,
+    DeviceSelectorConfig,
     EntitySelector,
     EntitySelectorConfig,
+    SelectSelector,
+    SelectSelectorConfig,
     TextSelector,
     TextSelectorConfig,
     TextSelectorType,
@@ -52,11 +56,15 @@ from .api import (
 from .const import (
     CONF_READ_ALOUD,
     CONF_READ_ALOUD_FOLLOW,
+    CONF_READ_ALOUD_PHONE,
+    CONF_READ_ALOUD_PHONE_WHEN,
     CONF_READ_ALOUD_ROOM_SPEAKERS,
     CONF_READ_ALOUD_SPEAKER,
     CONF_READ_ALOUD_VOICE,
     CONF_SHOW_NETWORK,
     DEFAULT_READ_ALOUD_VOICE,
+    PHONE_WHEN_ALWAYS,
+    PHONE_WHEN_AWAY,
     DOMAIN,
     PAIR_TIMEOUT_SECONDS,
 )
@@ -307,12 +315,14 @@ class HishoOptionsFlow(OptionsFlowWithReload):
         options = self.config_entry.options
         errors: dict[str, str] = {}
         if user_input is not None:
-            if user_input.get(CONF_READ_ALOUD) and not user_input.get(CONF_READ_ALOUD_SPEAKER):
+            if user_input.get(CONF_READ_ALOUD) and not (user_input.get(CONF_READ_ALOUD_SPEAKER)
+                                                        or user_input.get(CONF_READ_ALOUD_PHONE)):
                 errors[CONF_READ_ALOUD_SPEAKER] = "speaker_needed"
             else:
                 return self.async_create_entry(data=user_input)
         speaker = options.get(CONF_READ_ALOUD_SPEAKER)
         follow = options.get(CONF_READ_ALOUD_FOLLOW)
+        phone = options.get(CONF_READ_ALOUD_PHONE)
         return self.async_show_form(
             step_id="init",
             data_schema=vol.Schema(
@@ -334,6 +344,13 @@ class HishoOptionsFlow(OptionsFlowWithReload):
                     vol.Optional(
                         CONF_READ_ALOUD_ROOM_SPEAKERS, default=options.get(CONF_READ_ALOUD_ROOM_SPEAKERS, [])
                     ): EntitySelector(EntitySelectorConfig(domain="media_player", multiple=True)),
+                    vol.Optional(
+                        CONF_READ_ALOUD_PHONE, description={"suggested_value": phone}
+                    ): DeviceSelector(DeviceSelectorConfig(integration="mobile_app")),
+                    vol.Required(
+                        CONF_READ_ALOUD_PHONE_WHEN, default=options.get(CONF_READ_ALOUD_PHONE_WHEN, PHONE_WHEN_AWAY)
+                    ): SelectSelector(SelectSelectorConfig(options=[PHONE_WHEN_AWAY, PHONE_WHEN_ALWAYS],
+                                                           translation_key="read_aloud_phone_when")),
                 }
             ),
             errors=errors,

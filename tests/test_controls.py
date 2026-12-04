@@ -1067,3 +1067,51 @@ async def test_read_aloud_clips_are_served_to_the_speaker(hass: HomeAssistant, h
     with wave.open(io.BytesIO(await answer.read())) as wav:
         assert wav.getnframes() == 4800 and wav.getframerate() == 24000
     assert (await client.get(f"{services.READ_ALOUD_CLIP_URL}/nothing.wav")).status == 404
+
+
+async def test_read_aloud_goes_to_the_phone_while_the_owner_is_away(
+    hass: HomeAssistant, hisho: AiohttpClientMocker, config_entry: MockConfigEntry, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The free way: the Home Assistant app speaks replies on the owner's phone while it is away, the speakers
+    while it is home; a reply sent sentence by sentence is one notification."""
+    await setup_entry(hass, config_entry)
+    monkeypatch.setattr(services, "READ_ALOUD_POLL", 0.01)
+    monkeypatch.setattr(services, "READ_ALOUD_START", 0.02)
+    app = MockConfigEntry(domain="mobile_app", data={"device_name": "Jonas Phone"})
+    app.add_to_hass(hass)
+    phone = dr.async_get(hass).async_get_or_create(config_entry_id=app.entry_id, identifiers={("mobile_app", "p1")},
+                                                   name="Jonas Phone")
+    er.async_get(hass).async_get_or_create("device_tracker", "mobile_app", "p1-tracker", device_id=phone.id,
+                                           suggested_object_id="jonas_phone", config_entry=app)
+    notes: list[dict] = []
+
+    async def notify(call: Any) -> None:
+        notes.append(dict(call.data))
+
+    hass.services.async_register("notify", "mobile_app_jonas_phone", notify)
+    played: list[str] = []
+    hass.services.async_register("tts", "speak", lambda call: played.append(call.data["message"]))
+    result = await hass.config_entries.options.async_init(config_entry.entry_id)
+    await hass.config_entries.options.async_configure(result["flow_id"], {
+        "show_network": False, "read_aloud": True, "read_aloud_speaker": ["media_player.office"],
+        "read_aloud_phone": phone.id, "read_aloud_phone_when": "away"})
+    await hass.async_block_till_done()
+
+    hass.states.async_set("device_tracker.jonas_phone", "home")
+    await hass.services.async_call("hisho", "read_aloud", {"message": "At home."}, blocking=True)
+    await asyncio.sleep(0.05)
+    assert notes == []
+
+    hass.states.async_set("device_tracker.jonas_phone", "not_home")
+    await hass.services.async_call("hisho", "read_aloud", {"message": "Out.", "more": True}, blocking=True)
+    assert notes == []   # waits for the rest of the reply
+    answer = await hass.services.async_call("hisho", "read_aloud", {"message": "Still out.", "id": "x"},
+                                            blocking=True, return_response=True)
+    assert answer == {"phone": "mobile_app_jonas_phone", "spoken": True}
+    assert notes == [{"message": "TTS", "data": {"tts_text": "Out. Still out.", "media_stream": "music_stream"}}]
+    assert await hass.services.async_call("hisho", "read_aloud", {"await_start": "x"}, blocking=True,
+                                          return_response=True) == {"phone": "mobile_app_jonas_phone", "started": True}
+    await hass.services.async_call("hisho", "read_aloud", {"repeat": True}, blocking=True)
+    await hass.services.async_call("hisho", "read_aloud", {"stop": True}, blocking=True)
+    assert [n["message"] for n in notes] == ["TTS", "TTS", "command_stop_tts"]
+    assert notes[1]["data"]["tts_text"] == "Out. Still out."

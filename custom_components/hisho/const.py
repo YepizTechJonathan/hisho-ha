@@ -18,6 +18,12 @@ DEFAULT_READ_ALOUD_VOICE: Final = "tts.hisho_voice"
 # and the speakers that may read there; a room without one of them uses the read aloud speaker.
 CONF_READ_ALOUD_FOLLOW: Final = "read_aloud_follow"
 CONF_READ_ALOUD_ROOM_SPEAKERS: Final = "read_aloud_room_speakers"
+# Phone: replies spoken by the Home Assistant app on the owner's phone (a TTS notification, the phone's own voice),
+# always or only while that phone's tracker says it is away from home.
+CONF_READ_ALOUD_PHONE: Final = "read_aloud_phone"
+CONF_READ_ALOUD_PHONE_WHEN: Final = "read_aloud_phone_when"
+PHONE_WHEN_AWAY: Final = "away"
+PHONE_WHEN_ALWAYS: Final = "always"
 
 SNAPSHOT_PATH: Final = "/api/ha/snapshot"
 PAIR_PATH: Final = "/api/ha/pair"
