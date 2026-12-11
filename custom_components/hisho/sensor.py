@@ -53,6 +53,15 @@ def _after_check(check: dict[str, Any] | None) -> str | None:
     return "as_expected" if check.get("ok") else "needs_a_look"
 
 
+def _fleet_watch(w: dict[str, Any] | None) -> str | None:
+    """The fleet watch (Core 2026-12-11+): unknown until it has run once."""
+    if not w or (not w.get("at") and not w.get("running")):
+        return None
+    if w.get("running"):
+        return "running"
+    return "act_on" if w.get("act_on") else "all_clear"
+
+
 def _cache(data: HishoData) -> dict[str, Any]:
     """The LAN game cache (Hisho reads it from the NAS at most every 5 minutes); empty when it can't be read."""
     cache = data.raw.get("game_cache") or {}
@@ -188,6 +197,14 @@ HUB_SENSORS: tuple[HishoHubSensorDescription, ...] = (
         options=["as_expected", "needs_a_look", "running"],
         # Everything looked at once after Kihon starts, a maintenance window ends or an update run finishes.
         value_fn=lambda d: _after_check(d.raw.get("after_check")),
+    ),
+    HishoHubSensorDescription(
+        key="fleet_watch",
+        translation_key="fleet_watch",
+        device_class=SensorDeviceClass.ENUM,
+        options=["all_clear", "act_on", "running"],
+        # What the fleet runs, the security holes and news that touch it, how updates went (checked daily).
+        value_fn=lambda d: _fleet_watch(d.raw.get("fleet_watch")),
     ),
     HishoHubSensorDescription(
         key="image_test",
@@ -440,6 +457,9 @@ class HishoHubSensor(HishoEntity, SensorEntity):
         if key == "after_check":
             check = data.raw.get("after_check") or {}
             return {k: check.get(k) for k in ("summary", "at", "for_you", "reasons", "problems")}
+        if key == "fleet_watch":
+            w = data.raw.get("fleet_watch") or {}
+            return {k: w.get(k) for k in ("summary", "at", "act_on", "counts", "newer", "updates")}
         if key == "souko_check":
             check = data.raw.get("souko_check") or {}
             return {"at": check.get("at"), "passed": check.get("passed"), "failed": check.get("failed"),

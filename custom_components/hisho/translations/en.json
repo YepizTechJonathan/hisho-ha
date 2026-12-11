@@ -280,6 +280,14 @@
       },
       "game_cache_share_24h": {
         "name": "Game cache share, last 24 h"
+      },
+      "fleet_watch": {
+        "name": "Fleet watch",
+        "state": {
+          "all_clear": "Nothing to act on",
+          "act_on": "Something to act on",
+          "running": "Checking"
+        }
       }
     },
     "button": {
@@ -339,6 +347,9 @@
       },
       "parental_off": {
         "name": "Shut down"
+      },
+      "run_fleet_watch": {
+        "name": "Check the fleet watch now"
       }
     },
     "switch": {

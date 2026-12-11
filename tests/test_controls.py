@@ -654,7 +654,11 @@ async def test_setup_parity_with_the_dashboard(
     surfaces.py); Move to Kihon on the add-on, disabled like the dashboard's confirm."""
     from homeassistant.core import Context
 
-    snapshot_data["allowed"] += ["check.run", "trust.start", "trust.end", "companion.move", "after_check.run"]
+    snapshot_data["allowed"] += ["check.run", "trust.start", "trust.end", "companion.move", "after_check.run",
+                                 "fleet_watch.run"]
+    snapshot_data["fleet_watch"] = {"at": 1795468800.0, "summary": "25 machines; 2 attacked", "running": False,
+                                    "act_on": ["openssh 10.0p1 on proxmox1: attacked in the wild, no fix yet"],
+                                    "counts": {"total": 2509}, "newer": [], "updates": []}
     snapshot_data["after_check"] = {"at": 1795468800.0, "ok": False, "summary": "1 thing to look at, 1 for you",
                                     "running": False, "for_you": 1, "reasons": ["Kihon started"],
                                     "problems": [{"section": "Home Assistant", "text": "speaker1 went unavailable",
@@ -680,6 +684,8 @@ async def test_setup_parity_with_the_dashboard(
     aioclient_mock.post(ACTION_URL, json={"ok": True})
     await setup_entry(hass, config_entry)
 
+    watch = hass.states.get(_eid(hass, "sensor", "fleet_watch"))
+    assert watch.state == "act_on" and watch.attributes["act_on"][0].startswith("openssh")
     after = hass.states.get(_eid(hass, "sensor", "after_check"))
     assert after.state == "needs_a_look" and after.attributes["problems"][0]["text"] == "speaker1 went unavailable"
     check = hass.states.get(_eid(hass, "sensor", "souko_check"))
@@ -694,7 +700,7 @@ async def test_setup_parity_with_the_dashboard(
     assert trust.attributes["opened_by"] == "souko: Home Assistant user Jonathan"     # who turned it on
     assert trust.attributes["recent"][0]["commands_total"] == 4 and "commands" not in trust.attributes["recent"][0]
 
-    for key in ("check_souko", "trust_end", "run_after_check"):
+    for key in ("check_souko", "trust_end", "run_after_check", "run_fleet_watch"):
         await hass.services.async_call("button", "press", {"entity_id": _eid(hass, "button", key)}, blocking=True)
     move = _eid(hass, "button", "addon_email_move_to_core")
     assert er.async_get(hass).async_get(move).disabled_by is not None
