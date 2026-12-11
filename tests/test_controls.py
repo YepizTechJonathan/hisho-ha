@@ -1026,6 +1026,52 @@ async def test_read_aloud_times_each_message_by_its_measured_speech(
     assert played == [0.15, 0.3, 0.3, 0.3]
 
 
+async def test_read_aloud_waits_for_a_slow_speaker_to_finish_the_clip(
+    hass: HomeAssistant, hisho: AiohttpClientMocker, config_entry: MockConfigEntry, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A speaker that starts late is still playing when the clip's length is over: the next clip waits until it
+    says it has finished (it cut off the last words), and a speaker that never stops saying playing is waited for
+    READ_ALOUD_DRAIN at most."""
+    await setup_entry(hass, config_entry)
+    for name in ("READ_ALOUD_TAIL", "READ_ALOUD_LEAD", "READ_ALOUD_HOLD"):
+        monkeypatch.setattr(services, name, 0.0)
+    monkeypatch.setattr(services, "READ_ALOUD_POLL", 0.01)
+    monkeypatch.setattr(services, "READ_ALOUD_DRAIN", 0.5)
+
+    async def prepare(hass_: HomeAssistant, voice: str, message: str) -> services._Speech:
+        return services._Speech(b"\0\0" * int(24000 * 0.1), 24000, 2, 1)   # 0.1 s
+
+    monkeypatch.setattr(services, "_prepare", prepare)
+    result = await hass.config_entries.options.async_init(config_entry.entry_id)
+    await hass.config_entries.options.async_configure(
+        result["flow_id"], {"show_network": False, "read_aloud": True,
+                            "read_aloud_speaker": ["media_player.office", "media_player.pi"]})
+    await hass.async_block_till_done()
+    played: list[float] = []
+
+    async def play_media(call: Any) -> None:
+        played.append(asyncio.get_running_loop().time())
+        for each in call.data["entity_id"]:
+            hass.states.async_set(each, "playing")
+
+    hass.services.async_register("media_player", "play_media", play_media)
+    await hass.services.async_call("hisho", "read_aloud", {"message": "One."}, blocking=True)
+    await asyncio.sleep(0.05)
+    await hass.services.async_call("hisho", "read_aloud", {"message": "Two."}, blocking=True)
+    await asyncio.sleep(0.15)
+    hass.states.async_set("media_player.office", "idle")   # the satellite is done; the Pi is still talking
+    await asyncio.sleep(0.1)
+    assert len(played) == 1
+    hass.states.async_set("media_player.pi", "idle")
+    await asyncio.sleep(0.05)
+    assert len(played) == 2           # Two. starts once both are done
+    await hass.services.async_call("hisho", "read_aloud", {"message": "Three."}, blocking=True)
+    await asyncio.sleep(0.3)
+    assert len(played) == 2           # both say playing, past the clip's length
+    await asyncio.sleep(0.5)
+    assert len(played) == 3           # a stuck "playing" holds the next clip half a second at most
+
+
 async def test_read_aloud_tells_speaker_screens_what_is_sounding(
     hass: HomeAssistant, hisho: AiohttpClientMocker, config_entry: MockConfigEntry, monkeypatch: pytest.MonkeyPatch
 ) -> None:

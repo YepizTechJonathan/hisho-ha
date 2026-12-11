@@ -56,6 +56,7 @@ READ_ALOUD_PACE = 10.0   # characters spoken per second, at the slowest
 READ_ALOUD_POLL = 0.1    # s between looks at the speaker (the next sentence starts this soon after)
 READ_ALOUD_LEAD = 0.6    # s a speaker takes from play_media to sound (it fetches and buffers first)
 READ_ALOUD_TAIL = 0.2    # s of quiet after a sentence's measured end before the next is sent
+READ_ALOUD_DRAIN = 3.0   # s at most a speaker that still says playing after a clip's length is waited for
 READ_ALOUD_FIRST = 8.0   # s of speech a reply's first clip waits for (when more of it is coming) before it plays
 READ_ALOUD_HOLD = 3.0    # s at most it waits for that, from when its first sentence is ready
 READ_ALOUD_CLIP_MAX = 60.0   # s of speech joined into one clip at most (more waits for the next clip)
@@ -361,6 +362,20 @@ def _sounding(hass: HomeAssistant, speaker: str, queue: _Waiting, message: str, 
                                                "next": following, "waiting": queue.qsize(), **info})
 
 
+async def _drained(hass: HomeAssistant, speaker: str, cut: asyncio.Event) -> None:
+    """Wait until every speaker has finished the clip. A slow one (speaker1's player on a Pi starts about a second
+    late) was still saying a clip's last words when its measured length was over, and the next clip cut them off
+    (2026-12-10: "skips things and moves on to other things"). A speaker that keeps saying playing is waited for
+    READ_ALOUD_DRAIN at most."""
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + READ_ALOUD_DRAIN
+    while loop.time() < deadline and not cut.is_set():
+        states = [hass.states.get(each) for each in speaker.split(",")]
+        if not any(st is not None and st.state in ("playing", "buffering") for st in states):
+            return
+        await asyncio.sleep(READ_ALOUD_POLL)
+
+
 async def _read_aloud_worker(hass: HomeAssistant, speaker: str, queue: _Waiting) -> None:
     """Speak what is queued for one speaker, each message after the one before has finished. Messages whose
     speech is already made when one starts are joined on to it and played as one clip."""
@@ -424,6 +439,8 @@ async def _read_aloud_worker(hass: HomeAssistant, speaker: str, queue: _Waiting)
                         spoken_.set_result(None)
                     if cut.is_set():
                         break
+                if not cut.is_set():
+                    await _drained(hass, speaker, cut)
                 try:
                     await asyncio.wait_for(cut.wait(), READ_ALOUD_TAIL)
                 except TimeoutError:
