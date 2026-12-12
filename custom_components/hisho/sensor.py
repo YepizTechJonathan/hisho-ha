@@ -442,7 +442,9 @@ class HishoHubSensor(HishoEntity, SensorEntity):
         if key == "actions_allowed":
             return {"allowed": sorted(data.allowed)}
         if key == "needs_you":
-            return {"alerts": [{k: a.get(k) for k in ("id", "severity", "title", "handle", "handled", "handling")}
+            # machine/entry: the box it is about, for "I turned it off" (maintenance.intentional, Hisho 2026-12-12)
+            return {"alerts": [{k: a.get(k) for k in ("id", "severity", "title", "handle", "handled", "handling",
+                                                      "machine", "entry")}
                                for a in data.alerts.values() if not a.get("muted") and not a.get("off")]}
         if key in ("jobs_active", "jobs_failed"):
             return {"jobs": [{k: j.get(k) for k in ("id", "kind", "status", "worker", "updated_at", "reason")}
@@ -678,7 +680,7 @@ class HishoAddonStatus(HishoAddonEntity, SensorEntity):
 
     _attr_translation_key = "addon_status"
     _attr_device_class = SensorDeviceClass.ENUM
-    _attr_options = ["ok", "warn", "down", "needs_setup", "off"]
+    _attr_options = ["ok", "warn", "down", "needs_setup", "off", "asleep"]
 
     def __init__(self, coordinator: HishoCoordinator, name: str) -> None:
         """Set up the sensor."""
@@ -693,7 +695,8 @@ class HishoAddonStatus(HishoAddonEntity, SensorEntity):
         if addon.get("problems"):
             return "needs_setup"
         state = addon.get("state")
-        return state if state in ("warn", "down") else "ok"
+        # asleep: everything it watches is off on purpose (Hisho put it to sleep, or it was turned off), no warning
+        return state if state in ("warn", "down", "asleep") else "ok"
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
@@ -703,7 +706,9 @@ class HishoAddonStatus(HishoAddonEntity, SensorEntity):
                 "host": addon.get("host"), "kind": addon.get("kind"), "addon": self.addon_name,
                 "actions": addon.get("actions") or [], "settings": addon.get("settings") or {},
                 # its overview card (Invoicing's Money, Gov bids): Hisho never sends a private add-on's
-                "card": addon.get("card")}
+                "card": addon.get("card"),
+                # what it watches that is off on purpose: [{entry, kind: asleep|off, since, text}]
+                "resting": addon.get("resting") or []}
 
 
 

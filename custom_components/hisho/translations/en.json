@@ -230,7 +230,8 @@
           "warn": "Needs a look",
           "down": "Problem",
           "needs_setup": "Needs setup",
-          "off": "Off"
+          "off": "Off",
+          "asleep": "Asleep"
         }
       },
       "addon_updates": {

@@ -1167,3 +1167,22 @@ async def test_read_aloud_goes_to_the_phone_while_the_owner_is_away(
     await hass.services.async_call("hisho", "read_aloud", {"stop": True}, blocking=True)
     assert [n["message"] for n in notes] == ["TTS", "TTS", "command_stop_tts"]
     assert notes[1]["data"]["tts_text"] == "Out. Still out."
+
+
+async def test_an_add_on_whose_boxes_are_off_on_purpose_is_asleep_not_a_problem(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, config_entry: MockConfigEntry,
+    snapshot_data: dict[str, Any],
+) -> None:
+    """Hisho put Proxmox1 to sleep: the add-on says asleep, with what and since when; alerts carry their box."""
+    email = next(a for a in snapshot_data["addons"] if a["name"] == "email")
+    email.update(problems=[], state="asleep",
+                 resting=[{"entry": "Proxmox1", "kind": "asleep", "since": "2026-12-11T21:50:01+00:00", "text": "asleep"}])
+    snapshot_data["alerts"].append({"id": "x1", "severity": "warn", "title": "Proxmox: Proxmox server Pve does not answer",
+                                    "source": "addons", "machine": "addon:proxmox", "entry": "Pve"})
+    aioclient_mock.get(SNAPSHOT_URL, json=snapshot_data)
+    await setup_entry(hass, config_entry)
+    st = hass.states.get(_eid(hass, "sensor", "addon_email_status"))
+    assert st.state == "asleep" and st.attributes["resting"][0]["entry"] == "Proxmox1"
+    [alert] = [a for s in hass.states.async_all("sensor") for a in s.attributes.get("alerts") or []
+               if isinstance(a, dict) and a.get("id") == "x1"]
+    assert alert["entry"] == "Pve" and alert["machine"] == "addon:proxmox"
