@@ -123,6 +123,30 @@ async def test_a_shut_down_button_is_opt_in_and_confirmed(
                                             "confirm": True}
 
 
+
+async def test_admin_rights_show_per_machine_and_turning_them_off_is_opt_in_and_confirmed(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, config_entry: MockConfigEntry, snapshot_data: dict[str, Any]
+) -> None:
+    """Hisho's admin rights on a machine (Core 2026-12-13+): a sensor, and Turn off admin rights, created disabled and
+    pressed confirmed. A machine that doesn't report them gets neither."""
+    data = json.loads(json.dumps(snapshot_data))
+    ren = next(m for m in data["machines"] if m["id"] == "hashira-ren")
+    ren["admin"] = True
+    data["allowed"] = [*data.get("allowed", []), "machine.admin_off"]
+    aioclient_mock.get(SNAPSHOT_URL, json=data)
+    aioclient_mock.post(ACTION_URL, json={"ok": True})
+    await setup_entry(hass, config_entry)
+    assert hass.states.get(_eid(hass, "binary_sensor", "hashira-ren_admin_rights")).state == STATE_ON
+    registry = er.async_get(hass)
+    assert not [e for e in er.async_entries_for_config_entry(registry, config_entry.entry_id)
+                if e.unique_id.endswith("admin_off") and "hashira-ren" not in e.unique_id]
+    off = _eid(hass, "button", "hashira-ren_admin_off")
+    assert registry.async_get(off).disabled_by is er.RegistryEntryDisabler.INTEGRATION
+    await _enable(hass, off, config_entry)
+    await hass.services.async_call("button", "press", {"entity_id": off}, blocking=True)
+    assert _actions(aioclient_mock)[-1] == {"action": "machine.admin_off", "target": "hashira-ren", "args": {},
+                                            "confirm": True}
+
 PARENTAL = [{"machine": "hashira-ren", "state": "on", "child": "kid", "reachable": True, "signed_in": True,
              "minutes_left_today": 29, "minutes_played_today": 65, "hours_today": "8:00-21:00", "note": None,
              "at": 1, "days": [{"day": "Mon", "minutes": 60, "hours": "all day"}],

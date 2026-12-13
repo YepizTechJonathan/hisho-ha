@@ -60,6 +60,9 @@
       "sync_connected": {
         "name": "Sync connected"
       },
+      "admin_rights": {
+        "name": "Admin rights"
+      },
       "safe_to_shut_down": {
         "name": "Safe to shut down"
       },
@@ -315,6 +318,9 @@
       },
       "shutdown": {
         "name": "Shut down"
+      },
+      "admin_off": {
+        "name": "Turn off admin rights"
       },
       "restart_unit": {
         "name": "Restart {unit}"

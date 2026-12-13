@@ -53,6 +53,9 @@ FORCE_OFF = HishoButtonDescription(key="force_off", translation_key="force_off",
                                    danger=True)
 # The system's own shut down over ssh (Windows' shutdown, a poweroff), for a power-board machine Hisho can reach
 SHUTDOWN = HishoButtonDescription(key="shutdown", translation_key="shutdown", action="machine.shutdown", danger=True)
+# Take Hisho's admin rights away on a machine (back on needs that machine's password: `hisho admin on` there)
+ADMIN_OFF = HishoButtonDescription(key="admin_off", translation_key="admin_off", action="machine.admin_off",
+                                   danger=True)
 
 # A kid's PC (parental controls): lock now and 30 more minutes press at once; time's up and shut down are danger ones
 PARENTAL = (
@@ -104,6 +107,8 @@ async def async_setup_entry(
             for desc in (WAKE, PARK, SHUTDOWN, RESET, FORCE_OFF):
                 if desc.key in (controls.get("power") or []) and data.can(desc.action):
                     add(f"machine:{machine_id}:{desc.key}", HishoMachineButton(coordinator, machine_id, desc))
+            if (data.machines.get(machine_id) or {}).get("admin") is not None and data.can(ADMIN_OFF.action):
+                add(f"machine:{machine_id}:{ADMIN_OFF.key}", HishoMachineButton(coordinator, machine_id, ADMIN_OFF))
             if data.can("unit.restart"):
                 for unit in controls.get("units") or []:
                     if "restart" in (unit.get("actions") or []):

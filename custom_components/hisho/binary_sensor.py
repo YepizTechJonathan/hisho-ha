@@ -50,6 +50,14 @@ MACHINE_BINARY_SENSORS: tuple[HishoMachineBinaryDescription, ...] = (
         exists_fn=lambda m: m.get("sync_connected") is not None,
         from_agent=False,
     ),
+    # Hisho's admin rights there (sudo without a password; Hisho Core's admin_rights.py, 2026-12-13+)
+    HishoMachineBinaryDescription(
+        key="admin_rights",
+        translation_key="admin_rights",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda m: m.get("admin"),
+        exists_fn=lambda m: m.get("admin") is not None,
+    ),
     HishoMachineBinaryDescription(
         key="safe_to_shut_down",
         translation_key="safe_to_shut_down",
