@@ -1192,6 +1192,14 @@ async def test_read_aloud_goes_to_the_phone_while_the_owner_is_away(
     assert [n["message"] for n in notes] == ["TTS", "TTS", "command_stop_tts"]
     assert notes[1]["data"]["tts_text"] == "Out. Still out."
 
+    # the reader sends each sentence twice under one id (queued ahead, then a wait), in either order
+    notes.clear()
+    for data in ({"message": "One.", "id": "a", "more": True}, {"message": "One.", "id": "a", "wait": True},
+                 {"message": "Two.", "id": "b", "more": True}, {"message": "Three.", "id": "c", "wait": True},
+                 {"message": "Three.", "id": "c"}, {"message": "Two.", "id": "b", "wait": True}):
+        await hass.services.async_call("hisho", "read_aloud", data, blocking=True)
+    assert notes == [{"message": "TTS", "data": {"tts_text": "One. Two. Three.", "media_stream": "music_stream"}}]
+
 
 async def test_an_add_on_whose_boxes_are_off_on_purpose_is_asleep_not_a_problem(
     hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, config_entry: MockConfigEntry,

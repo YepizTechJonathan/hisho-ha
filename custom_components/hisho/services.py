@@ -67,6 +67,8 @@ READ_ALOUD_FORMAT = {   # speech made as plain WAV in one format, so it can be j
 READ_ALOUD_CLIP_URL = f"/api/{DOMAIN}/read_aloud"
 READ_ALOUD_CLIPS_KEPT = 20   # the latest clips stay fetchable (a speaker that retries its fetch finds them)
 READ_ALOUD_PHONE_PARTS = f"{DOMAIN}_read_aloud_phone_parts"   # hass.data: a reply's sentences, until its last
+READ_ALOUD_PHONE_IDS = f"{DOMAIN}_read_aloud_phone_ids"   # hass.data: the latest message ids the phone has had
+READ_ALOUD_PHONE_IDS_KEPT = 200
 READ_ALOUD_QUEUES = f"{DOMAIN}_read_aloud"   # hass.data: speaker -> its queue
 READ_ALOUD_CLIPS = f"{DOMAIN}_read_aloud_clips"     # hass.data: clip token -> WAV bytes
 READ_ALOUD_MAKING = f"{DOMAIN}_read_aloud_making"   # hass.data: speaker -> the speech being made last
@@ -656,9 +658,19 @@ def async_setup_services(hass: HomeAssistant) -> None:
             if not message:
                 raise ServiceValidationError(translation_domain=DOMAIN, translation_key="read_aloud_nothing_to_repeat")
         elif part := call.data.get("message"):
+            # A reader sends each sentence twice under one id: queued ahead, then again to wait for it. Each id
+            # joins the reply once (the copy repeated it and spoke every sentence as its own notification), and
+            # only the queued copy without "more" ends the reply; a wait answers at once.
             parts: list[str] = hass.data.setdefault(READ_ALOUD_PHONE_PARTS, [])
-            parts.append(part)
-            if call.data["more"]:
+            seen: dict[str, None] = hass.data.setdefault(READ_ALOUD_PHONE_IDS, {})
+            ident = call.data.get("id")
+            if not (ident and ident in seen):
+                parts.append(part)
+            if ident:
+                seen[ident] = None
+                while len(seen) > READ_ALOUD_PHONE_IDS_KEPT:
+                    seen.pop(next(iter(seen)))
+            if call.data["more"] or (ident and call.data["wait"]) or not parts:
                 return {"phone": phone, "waiting": len(parts)}
             message = " ".join(hass.data.pop(READ_ALOUD_PHONE_PARTS))
             last[phone] = last[""] = message
