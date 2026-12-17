@@ -147,6 +147,21 @@ async def test_admin_rights_show_per_machine_and_turning_them_off_is_opt_in_and_
     assert _actions(aioclient_mock)[-1] == {"action": "machine.admin_off", "target": "hashira-ren", "args": {},
                                             "confirm": True}
 
+async def test_local_shows_whether_a_machine_is_on_the_home_network(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, config_entry: MockConfigEntry, snapshot_data: dict[str, Any]
+) -> None:
+    """Core 2026-12-17 (machine_local.py): a home-only computer is a Hashira worker; "Local" says whether it is home.
+    A machine that can't tell gets no sensor."""
+    data = json.loads(json.dumps(snapshot_data))
+    ren = next(m for m in data["machines"] if m["id"] == "hashira-ren")
+    ren["local"] = False
+    aioclient_mock.get(SNAPSHOT_URL, json=data)
+    await setup_entry(hass, config_entry)
+    assert hass.states.get(_eid(hass, "binary_sensor", "hashira-ren_on_home_network")).state == STATE_OFF
+    registry = er.async_get(hass)
+    assert not [e for e in er.async_entries_for_config_entry(registry, config_entry.entry_id)
+                if e.unique_id.endswith("on_home_network") and "hashira-ren" not in e.unique_id]
+
 PARENTAL = [{"machine": "hashira-ren", "state": "on", "child": "kid", "reachable": True, "signed_in": True,
              "minutes_left_today": 29, "minutes_played_today": 65, "hours_today": "8:00-21:00", "note": None,
              "at": 1, "days": [{"day": "Mon", "minutes": 60, "hours": "all day"}],

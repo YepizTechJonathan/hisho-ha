@@ -60,6 +60,9 @@
       "sync_connected": {
         "name": "Sync connected"
       },
+      "on_home_network": {
+        "name": "Local"
+      },
       "admin_rights": {
         "name": "Admin rights"
       },

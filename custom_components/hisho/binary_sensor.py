@@ -50,6 +50,15 @@ MACHINE_BINARY_SENSORS: tuple[HishoMachineBinaryDescription, ...] = (
         exists_fn=lambda m: m.get("sync_connected") is not None,
         from_agent=False,
     ),
+    # on the home network now (Hisho Core's machine_local.py, Jonathan 2026-12-17): a home-only computer is a Hashira
+    # worker and gets work only while it is home
+    HishoMachineBinaryDescription(
+        key="on_home_network",
+        translation_key="on_home_network",
+        device_class=BinarySensorDeviceClass.CONNECTIVITY,
+        value_fn=lambda m: m.get("local"),
+        exists_fn=lambda m: m.get("local") is not None,
+    ),
     # Hisho's admin rights there (sudo without a password; Hisho Core's admin_rights.py, 2026-12-13+)
     HishoMachineBinaryDescription(
         key="admin_rights",
