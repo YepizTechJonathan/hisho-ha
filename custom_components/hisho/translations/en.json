@@ -374,6 +374,9 @@
       },
       "addon_enabled": {
         "name": "Enabled"
+      },
+      "auto_fix": {
+        "name": "Hisho auto-fix"
       }
     },
     "todo": {

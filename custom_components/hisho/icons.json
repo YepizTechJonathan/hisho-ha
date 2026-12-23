@@ -245,6 +245,12 @@
       },
       "addon_enabled": {
         "default": "mdi:puzzle-check"
+      },
+      "auto_fix": {
+        "default": "mdi:auto-fix",
+        "state": {
+          "off": "mdi:pause-circle-outline"
+        }
       }
     },
     "todo": {

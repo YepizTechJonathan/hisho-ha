@@ -1,4 +1,4 @@
-"""Switches: maintenance (fleet, machine, box, add-on), services on/off, add-ons on/off.
+"""Switches: maintenance (fleet, machine, box, add-on), services on/off, add-ons on/off, Hisho auto-fix.
 
 Maintenance on holds alerts, auto-park and jobs for what it covers; for one fleet
 machine it also shuts that machine's VM down (keep it running with the
@@ -41,6 +41,8 @@ async def async_setup_entry(
             if key not in known:
                 new.append(known.add(key, entity))
 
+        if data.auto_fix is not None and data.can("auto_fix.pause") and data.can("auto_fix.resume"):
+            add("auto_fix", HishoAutoFix(coordinator))
         maint = data.can("maintenance.on") and data.can("maintenance.off")
         if maint:
             add("fleet", HishoFleetMaintenance(coordinator))
@@ -108,6 +110,35 @@ class HishoFleetMaintenance(_Maintenance, HishoEntity, SwitchEntity):
         """Set up the switch."""
         super().__init__(coordinator, "fleet_maintenance")
         self._target = FLEET
+
+
+class HishoAutoFix(HishoEntity, SwitchEntity):
+    """Hisho fixes its own Needs you items with threads; off = paused (the dashboard's Needs you line, same setting)."""
+
+    _attr_translation_key = "auto_fix"
+
+    def __init__(self, coordinator: HishoCoordinator) -> None:
+        """Set up the switch."""
+        super().__init__(coordinator, "auto_fix")
+
+    @property
+    def is_on(self) -> bool:
+        """Hisho works its own items."""
+        return not (self.coordinator.data.auto_fix or {}).get("paused")
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Since when and from where it was last changed."""
+        a = self.coordinator.data.auto_fix or {}
+        return {"since": a.get("since"), "by": a.get("by")}
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        """Let Hisho start its own fix threads again."""
+        await self.coordinator.async_action("auto_fix.resume", "", context=self._context)
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        """Pause them."""
+        await self.coordinator.async_action("auto_fix.pause", "", context=self._context)
 
 
 class HishoMachineMaintenance(_Maintenance, HishoMachineEntity, SwitchEntity):

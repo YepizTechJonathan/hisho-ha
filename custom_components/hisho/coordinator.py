@@ -81,6 +81,11 @@ class HishoData:
         return self.raw.get("maintenance") or {}
 
     @property
+    def auto_fix(self) -> dict[str, Any] | None:
+        """Whether Hisho starts its own fix threads (None from a Core that doesn't say)."""
+        return self.raw.get("auto_fix")
+
+    @property
     def parental(self) -> dict[str, dict[str, Any]]:
         """The kids' PCs with parental controls, by machine (Hisho reads timekpr on each at most once a minute)."""
         return {p["machine"]: p for p in self.raw.get("parental") or [] if p.get("machine")}

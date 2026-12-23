@@ -1233,3 +1233,15 @@ async def test_an_add_on_whose_boxes_are_off_on_purpose_is_asleep_not_a_problem(
     [alert] = [a for s in hass.states.async_all("sensor") for a in s.attributes.get("alerts") or []
                if isinstance(a, dict) and a.get("id") == "x1"]
     assert alert["entry"] == "Pve" and alert["machine"] == "addon:proxmox"
+
+
+async def test_auto_fix_switch(hass: HomeAssistant, hisho: AiohttpClientMocker, config_entry: MockConfigEntry) -> None:
+    """Hisho auto-fix: off while paused; on resumes, off pauses (the dashboard's Needs you line, same setting)."""
+    await setup_entry(hass, config_entry)
+    auto = _eid(hass, "switch", "auto_fix")
+    assert hass.states.get(auto).state == STATE_OFF
+    assert hass.states.get(auto).attributes["by"] == "dashboard"
+    await hass.services.async_call("switch", "turn_on", {"entity_id": auto}, blocking=True)
+    assert _actions(hisho)[-1] == {"action": "auto_fix.resume", "target": "", "args": {}}
+    await hass.services.async_call("switch", "turn_off", {"entity_id": auto}, blocking=True)
+    assert _actions(hisho)[-1] == {"action": "auto_fix.pause", "target": "", "args": {}}
