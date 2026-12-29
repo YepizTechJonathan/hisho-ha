@@ -489,7 +489,7 @@ class HishoHubSensor(HishoEntity, SensorEntity):
 class HishoMachineSensor(HishoMachineEntity, SensorEntity):
     """A reading of one machine. Its State also carries what cards need to act on it."""
 
-    _unrecorded_attributes = frozenset({"items", "power", "top_apps", "warnings"})
+    _unrecorded_attributes = frozenset({"items", "grids", "power", "top_apps", "warnings"})
 
     entity_description: HishoMachineSensorDescription
 
@@ -523,7 +523,10 @@ class HishoMachineSensor(HishoMachineEntity, SensorEntity):
         machine = self.machine or {}
         controls = self.coordinator.data.controls.get(self.machine_id) or {}
         return {"machine": self.machine_id, "reason": machine.get("reason"), "role": machine.get("role"),
-                "power": controls.get("power") or [], "items": controls.get("items") or []}
+                "power": controls.get("power") or [], "items": controls.get("items") or [],
+                # routing grids (Shared mouse on its hub: devices x machines); the cards draw them, cells press
+                # hisho.run_action device.press with the grid's addon/entry and the cell's item/action
+                "grids": controls.get("grids") or []}
 
 
 class HishoFolderSensor(HishoEntity, SensorEntity):
