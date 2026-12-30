@@ -524,7 +524,7 @@ class HishoMachineSensor(HishoMachineEntity, SensorEntity):
         controls = self.coordinator.data.controls.get(self.machine_id) or {}
         return {"machine": self.machine_id, "reason": machine.get("reason"), "role": machine.get("role"),
                 "power": controls.get("power") or [], "items": controls.get("items") or [],
-                # routing grids (Shared mouse on its hub: devices x machines); the cards draw them, cells press
+                # routing grids (the Wireless Hub: devices x machines); the cards draw them, cells press
                 # hisho.run_action device.press with the grid's addon/entry and the cell's item/action
                 "grids": controls.get("grids") or []}
 
