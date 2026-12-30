@@ -319,6 +319,9 @@
       "force_off": {
         "name": "Force power off"
       },
+      "windows": {
+        "name": "Start on Windows"
+      },
       "shutdown": {
         "name": "Shut down"
       },

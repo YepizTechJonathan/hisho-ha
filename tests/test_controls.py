@@ -1245,3 +1245,20 @@ async def test_auto_fix_switch(hass: HomeAssistant, hisho: AiohttpClientMocker, 
     assert _actions(hisho)[-1] == {"action": "auto_fix.resume", "target": "", "args": {}}
     await hass.services.async_call("switch", "turn_off", {"entity_id": auto}, blocking=True)
     assert _actions(hisho)[-1] == {"action": "auto_fix.pause", "target": "", "args": {}}
+
+
+async def test_start_on_windows_is_a_plain_button(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, config_entry: MockConfigEntry, snapshot_data: dict[str, Any]
+) -> None:
+    """A machine whose Windows boot entry Hisho knows gets Start on Windows: enabled, pressed without a confirm (it
+    only ever starts or restarts into Windows)."""
+    data = json.loads(json.dumps(snapshot_data))
+    data["controls"]["hashira-ren"]["power"] = ["wake", "windows"]
+    data["allowed"] = [*data.get("allowed", []), "machine.windows"]
+    aioclient_mock.get(SNAPSHOT_URL, json=data)
+    aioclient_mock.post(ACTION_URL, json={"ok": True})
+    await setup_entry(hass, config_entry)
+    windows = _eid(hass, "button", "hashira-ren_windows")
+    assert er.async_get(hass).async_get(windows).disabled_by is None
+    await hass.services.async_call("button", "press", {"entity_id": windows}, blocking=True)
+    assert _actions(aioclient_mock)[-1] == {"action": "machine.windows", "target": "hashira-ren", "args": {}}
