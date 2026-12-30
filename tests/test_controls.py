@@ -1247,6 +1247,22 @@ async def test_auto_fix_switch(hass: HomeAssistant, hisho: AiohttpClientMocker, 
     assert _actions(hisho)[-1] == {"action": "auto_fix.pause", "target": "", "args": {}}
 
 
+async def test_feature_switches(hass: HomeAssistant, hisho: AiohttpClientMocker, config_entry: MockConfigEntry) -> None:
+    """A built-in feature on and off; one that waits for another shows off with the reason; auto-fix keeps its own switch."""
+    await setup_entry(hass, config_entry)
+    cal, phone = _eid(hass, "switch", "feature_calendar"), _eid(hass, "switch", "feature_phone-assistant")
+    assert hass.states.get(cal).state == STATE_ON and hass.states.get(cal).name.endswith("Feature: Calendar")
+    assert hass.states.get(phone).state == STATE_OFF and hass.states.get(phone).attributes["waits_for"] == "Ask Hisho"
+    assert not er.async_get(hass).async_get_entity_id("switch", DOMAIN, f"{INSTANCE}_feature_auto-fix")
+    assert not er.async_get(hass).async_get_entity_id("switch", DOMAIN, f"{INSTANCE}_feature_pangolin")
+    await hass.services.async_call("switch", "turn_off", {"entity_id": cal}, blocking=True)
+    assert _actions(hisho)[-1] == {"action": "switch.off", "target": "calendar", "args": {}, "confirm": True}
+    await hass.services.async_call("switch", "turn_on", {"entity_id": cal}, blocking=True)
+    assert _actions(hisho)[-1] == {"action": "switch.on", "target": "calendar", "args": {}}
+    await hass.services.async_call("button", "press", {"entity_id": _eid(hass, "button", "switches_restore")}, blocking=True)
+    assert _actions(hisho)[-1]["action"] == "switches.restore"
+
+
 async def test_thread_limit_select(hass: HomeAssistant, hisho: AiohttpClientMocker, config_entry: MockConfigEntry) -> None:
     """Hisho threads: shows the setting and changes it in Hisho (the dashboard's Machines page, same setting)."""
     await setup_entry(hass, config_entry)

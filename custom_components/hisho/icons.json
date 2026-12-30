@@ -225,6 +225,9 @@
       },
       "move_to_core": {
         "default": "mdi:truck-delivery"
+      },
+      "switches_restore": {
+        "default": "mdi:restore"
       }
     },
     "switch": {
@@ -251,6 +254,9 @@
         "state": {
           "off": "mdi:pause-circle-outline"
         }
+      },
+      "feature": {
+        "default": "mdi:toggle-switch-outline"
       }
     },
     "todo": {

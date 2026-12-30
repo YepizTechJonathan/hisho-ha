@@ -578,6 +578,9 @@
   "maintenance.on",
   "auto_fix.pause",
   "auto_fix.resume",
+  "switch.on",
+  "switch.off",
+  "switches.restore",
   "threads.limit",
   "notify.channels",
   "voice.choose",
@@ -788,5 +791,10 @@
   }
  ],
  "auto_fix": {"paused": true, "since": "2026-12-22T19:50:00-0800", "by": "dashboard"},
+ "switches": {"items": [
+  {"name": "calendar", "title": "Calendar", "kind": "feature", "state": "on", "says": "x", "needs": [], "stops": [], "waits_for": null, "until": null, "by": null},
+  {"name": "phone-assistant", "title": "Phone assistant", "kind": "feature", "state": "paused", "says": "x", "needs": ["Ask Hisho"], "stops": [], "waits_for": "Ask Hisho", "until": null, "by": null},
+  {"name": "auto-fix", "title": "Auto-fix", "kind": "feature", "state": "off", "says": "x", "needs": [], "stops": [], "waits_for": null, "until": null, "by": null},
+  {"name": "pangolin", "title": "Pangolin", "kind": "addon", "state": "on", "says": "x", "needs": [], "stops": [], "waits_for": null, "until": null, "by": null}], "test": null},
  "thread_limit": {"limit": "strict", "title": "Strict", "since": null, "by": null}
 }

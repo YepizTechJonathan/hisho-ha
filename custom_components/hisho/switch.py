@@ -61,6 +61,10 @@ async def async_setup_entry(
                 add(f"addon-maint:{name}", HishoAddonMaintenance(coordinator, name))
             if data.can("addon.enable") and data.can("addon.disable"):
                 add(f"addon:{name}", HishoAddonEnabled(coordinator, name))
+        if data.can("switch.on") and data.can("switch.off"):
+            for item in (data.raw.get("switches") or {}).get("items") or []:
+                if item.get("kind") == "feature" and item.get("name") != "auto-fix":   # auto-fix has its own above
+                    add(f"feature:{item['name']}", HishoFeature(coordinator, item["name"], item["title"]))
         if new:
             async_add_entities(new)
 
@@ -232,3 +236,40 @@ class HishoAddonEnabled(HishoAddonEntity, SwitchEntity):
     async def async_turn_off(self, **kwargs: Any) -> None:
         """Turn the add-on off."""
         await self.coordinator.async_action("addon.disable", self.addon_name, confirm=True, context=self._context)
+
+
+class HishoFeature(HishoEntity, SwitchEntity):
+    """A built-in feature of Hisho turned on or off (Settings > Switches on the dashboard). Off = its jobs, alerts and
+    commands stop, its data stays. Paused (something it needs is off) shows as off, with what it waits for."""
+
+    _attr_translation_key = "feature"
+    _attr_entity_category = EntityCategory.CONFIG
+
+    def __init__(self, coordinator: HishoCoordinator, name: str, title: str) -> None:
+        """Set up the switch."""
+        super().__init__(coordinator, f"feature_{name}")
+        self._name = name
+        self._attr_translation_placeholders = {"feature": title}
+
+    @property
+    def _item(self) -> dict[str, Any]:
+        items = (self.coordinator.data.raw.get("switches") or {}).get("items") or []
+        return next((i for i in items if i.get("name") == self._name), {})
+
+    @property
+    def is_on(self) -> bool:
+        """On, not off or paused."""
+        return self._item.get("state") == "on"
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Off or paused, what it waits for, what pauses with it, and when it comes back by itself."""
+        return {k: self._item.get(k) for k in ("state", "waits_for", "needs", "stops", "says", "until", "by")}
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        """Turn the feature on."""
+        await self.coordinator.async_action("switch.on", self._name, context=self._context)
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        """Turn the feature off, until it is turned on again."""
+        await self.coordinator.async_action("switch.off", self._name, confirm=True, context=self._context)

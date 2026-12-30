@@ -363,6 +363,9 @@
       },
       "run_fleet_watch": {
         "name": "Check the fleet watch now"
+      },
+      "switches_restore": {
+        "name": "Put everything back"
       }
     },
     "switch": {
@@ -380,6 +383,9 @@
       },
       "auto_fix": {
         "name": "Hisho auto-fix"
+      },
+      "feature": {
+        "name": "Feature: {feature}"
       }
     },
     "todo": {
