@@ -1247,6 +1247,15 @@ async def test_auto_fix_switch(hass: HomeAssistant, hisho: AiohttpClientMocker, 
     assert _actions(hisho)[-1] == {"action": "auto_fix.pause", "target": "", "args": {}}
 
 
+async def test_thread_limit_select(hass: HomeAssistant, hisho: AiohttpClientMocker, config_entry: MockConfigEntry) -> None:
+    """Hisho threads: shows the setting and changes it in Hisho (the dashboard's Machines page, same setting)."""
+    await setup_entry(hass, config_entry)
+    eid = _eid(hass, "select", "thread_limit")
+    assert hass.states.get(eid).state == "strict"
+    await hass.services.async_call("select", "select_option", {"entity_id": eid, "option": "admin"}, blocking=True)
+    assert _actions(hisho)[-1] == {"action": "threads.limit", "target": "admin", "args": {}}
+
+
 async def test_start_on_windows_is_a_plain_button(
     hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, config_entry: MockConfigEntry, snapshot_data: dict[str, Any]
 ) -> None:

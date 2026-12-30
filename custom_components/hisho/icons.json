@@ -283,6 +283,9 @@
       "phone_alerts": {
         "default": "mdi:cellphone-message"
       },
+      "thread_limit": {
+        "default": "mdi:shield-lock-outline"
+      },
       "voice": {
         "default": "mdi:account-voice"
       }

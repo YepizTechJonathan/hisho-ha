@@ -431,6 +431,14 @@
           "off": "Nothing"
         }
       },
+      "thread_limit": {
+        "name": "Hisho threads",
+        "state": {
+          "strict": "Strict",
+          "admin": "Admin steps only",
+          "off": "No limit"
+        }
+      },
       "voice": {
         "name": "Hisho voice"
       }

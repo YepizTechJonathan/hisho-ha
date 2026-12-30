@@ -1,5 +1,6 @@
-"""Selects: "Phone alerts" (which of Hisho's alerts reach the Hisho phone app) and "Hisho voice" (how Hisho sounds
-on every speaker, the same list as Settings > Voice on Hisho's dashboard)."""
+"""Selects: "Phone alerts" (which of Hisho's alerts reach the Hisho phone app), "Hisho voice" (how Hisho sounds
+on every speaker, the same list as Settings > Voice on Hisho's dashboard) and "Hisho threads" (how far they go without
+an Approve, the same setting as the dashboard's Machines page)."""
 
 from __future__ import annotations
 
@@ -13,6 +14,7 @@ from .entity import HishoEntity
 
 PARALLEL_UPDATES = 1
 LEVELS = ["all", "problems", "important", "off"]
+THREAD_LIMITS = ["strict", "admin", "off"]
 
 
 async def async_setup_entry(
@@ -26,6 +28,8 @@ async def async_setup_entry(
         async_add_entities([HishoPhoneAlerts(coordinator)])
     if coordinator.data.can("voice.choose") and "voice" in coordinator.data.raw:
         async_add_entities([HishoVoice(coordinator)])
+    if coordinator.data.can("threads.limit") and coordinator.data.raw.get("thread_limit"):
+        async_add_entities([HishoThreadLimit(coordinator)])
 
 
 class HishoPhoneAlerts(HishoEntity, SelectEntity):
@@ -83,3 +87,25 @@ class HishoVoice(HishoEntity, SelectEntity):
     async def async_select_option(self, option: str) -> None:
         """Pick it in Hisho: every speaker, from the next sentence."""
         await self.coordinator.async_action("voice.choose", option, {}, context=self._context)
+
+
+class HishoThreadLimit(HishoEntity, SelectEntity):
+    """What Hisho threads may do without an Approve: strict, everything but admin steps, or no limit."""
+
+    _attr_translation_key = "thread_limit"
+    _attr_entity_category = EntityCategory.CONFIG
+    _attr_options = THREAD_LIMITS
+
+    def __init__(self, coordinator: HishoCoordinator) -> None:
+        """Set up the select."""
+        super().__init__(coordinator, "thread_limit")
+
+    @property
+    def current_option(self) -> str | None:
+        """The setting in use."""
+        limit = (self.coordinator.data.raw.get("thread_limit") or {}).get("limit")
+        return limit if limit in THREAD_LIMITS else None
+
+    async def async_select_option(self, option: str) -> None:
+        """Set it in Hisho; it counts from each thread's next message."""
+        await self.coordinator.async_action("threads.limit", option, {}, context=self._context)
