@@ -1287,3 +1287,27 @@ async def test_start_on_windows_is_a_plain_button(
     assert er.async_get(hass).async_get(windows).disabled_by is None
     await hass.services.async_call("button", "press", {"entity_id": windows}, blocking=True)
     assert _actions(aioclient_mock)[-1] == {"action": "machine.windows", "target": "hashira-ren", "args": {}}
+
+
+@pytest.mark.parametrize(("running", "state"), [("Windows", "unknown"), ("Linux", "unavailable"), (None, "unavailable")])
+async def test_restart_to_linux_only_while_windows_runs(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, config_entry: MockConfigEntry,
+    snapshot_data: dict[str, Any], running: str | None, state: str
+) -> None:
+    """A PC with two systems: the button is enabled, usable only while Windows runs, and sends the confirm Hisho
+    wants (the card asks first); State says what runs."""
+    data = json.loads(json.dumps(snapshot_data))
+    data["controls"]["hashira-ren"]["power"] = ["wake", "windows", "linux"]
+    data["allowed"] = [*data.get("allowed", []), "machine.windows", "machine.linux"]
+    next(m for m in data["machines"] if m["id"] == "hashira-ren").update(running=running, online=True, state="up")
+    aioclient_mock.get(SNAPSHOT_URL, json=data)
+    aioclient_mock.post(ACTION_URL, json={"ok": True})
+    await setup_entry(hass, config_entry)
+    linux = _eid(hass, "button", "hashira-ren_linux")
+    assert er.async_get(hass).async_get(linux).disabled_by is None
+    assert hass.states.get(linux).state == state
+    assert hass.states.get(_eid(hass, "sensor", "hashira-ren_state")).attributes["running"] == running
+    if running == "Windows":
+        await hass.services.async_call("button", "press", {"entity_id": linux}, blocking=True)
+        assert _actions(aioclient_mock)[-1] == {"action": "machine.linux", "target": "hashira-ren", "args": {},
+                                                "confirm": True}

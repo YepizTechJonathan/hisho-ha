@@ -523,6 +523,8 @@ class HishoMachineSensor(HishoMachineEntity, SensorEntity):
         machine = self.machine or {}
         controls = self.coordinator.data.controls.get(self.machine_id) or {}
         return {"machine": self.machine_id, "reason": machine.get("reason"), "role": machine.get("role"),
+                # a PC with two systems: the one running now ("Windows" / "Linux")
+                "running": machine.get("running"),
                 "power": controls.get("power") or [], "items": controls.get("items") or [],
                 # routing grids (the Wireless Hub: devices x machines); the cards draw them, cells press
                 # hisho.run_action device.press with the grid's addon/entry and the cell's item/action

@@ -28,6 +28,7 @@ class HishoButtonDescription(ButtonEntityDescription):
 
     action: str
     danger: bool = False
+    sure: bool = False   # Hisho wants a confirm for it, but it is no danger one: the card asks first
 
 
 HUB_BUTTONS = (
@@ -56,6 +57,8 @@ FORCE_OFF = HishoButtonDescription(key="force_off", translation_key="force_off",
 # Start on Windows (a power-board machine with Windows' boot entry in Fleet.yaml): powers it on straight into Windows,
 # or restarts a running Linux into it. Enabled and unconfirmed, like Wake: it never cuts anything off without saving
 WINDOWS = HishoButtonDescription(key="windows", translation_key="windows", action="machine.windows")
+# A PC with two systems while its Windows runs: restart it into Linux (Windows warns a minute ahead)
+LINUX = HishoButtonDescription(key="linux", translation_key="linux", action="machine.linux", sure=True)
 # The system's own shut down over ssh (Windows' shutdown, a poweroff), for a power-board machine Hisho can reach
 SHUTDOWN = HishoButtonDescription(key="shutdown", translation_key="shutdown", action="machine.shutdown", danger=True)
 # Take Hisho's admin rights away on a machine (back on needs that machine's password: `hisho admin on` there)
@@ -83,7 +86,9 @@ class _Press:
     async def async_press(self) -> None:
         """Press it."""
         await self.coordinator.async_action(
-            self.entity_description.action, self._target, self._args, confirm=self.entity_description.danger, context=self._context)
+            self.entity_description.action, self._target, self._args,
+            confirm=self.entity_description.danger or self.entity_description.sure, context=self._context,
+        )
 
 
 async def async_setup_entry(
@@ -109,7 +114,7 @@ async def async_setup_entry(
                 add(f"hub:{desc.key}", HishoHubButton(coordinator, desc))
         for machine_id in data.machines:
             controls = data.controls.get(machine_id) or {}
-            for desc in (WAKE, WINDOWS, PARK, SHUTDOWN, RESET, FORCE_OFF):
+            for desc in (WAKE, WINDOWS, LINUX, PARK, SHUTDOWN, RESET, FORCE_OFF):
                 if desc.key in (controls.get("power") or []) and data.can(desc.action):
                     add(f"machine:{machine_id}:{desc.key}", HishoMachineButton(coordinator, machine_id, desc))
             if (data.machines.get(machine_id) or {}).get("admin") is not None and data.can(ADMIN_OFF.action):
@@ -169,6 +174,12 @@ class HishoMachineButton(_Press, HishoMachineEntity, ButtonEntity):
         self.entity_description = description
         self._attr_entity_registry_enabled_default = not description.danger
         self._target, self._args = machine_id, {}
+
+    @property
+    def available(self) -> bool:
+        """Restart to Linux only while the PC runs Windows."""
+        return super().available and (self.entity_description.key != "linux"
+                                      or (self.machine or {}).get("running") == "Windows")
 
 
 class HishoUnitRestartButton(_Press, HishoMachineEntity, ButtonEntity):

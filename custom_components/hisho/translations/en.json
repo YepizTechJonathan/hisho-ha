@@ -322,6 +322,9 @@
       "windows": {
         "name": "Start on Windows"
       },
+      "linux": {
+        "name": "Restart to Linux"
+      },
       "shutdown": {
         "name": "Shut down"
       },
